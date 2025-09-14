@@ -1,0 +1,207 @@
+classDiagram
+    %% ---------- SUPER ADMIN ----------
+    class SuperAdmin {
+        +int id
+        +string name
+        +string email
+        +string passwordHash
+        +string role
+        +DateTime lastLogin
+        +string status
+        +authenticate(email, password)
+        +approveOrganizer(organizerId)
+        +banOrganizer(organizerId)
+        +unbanOrganizer(organizerId)
+        +viewOrganizers()
+        +viewOrganizerMetrics(organizerId)
+    }
+
+    %% ---------- ORGANIZER ----------
+    class Organizer {
+        +int id
+        +string name
+        +string email
+        +string passwordHash   %% used only if local auth
+        +string authProvider   %% "LOCAL", "GOOGLE", "OUTLOOK"
+        +string providerId     %% external account ID from Google/Outlook
+        +string role
+        +string status
+        +DateTime createdAt
+        +DateTime updatedAt
+        +authenticate(authData)
+        +createEvent(eventData)
+        +editEvent(eventId, eventData)
+        +deleteEvent(eventId)
+        +createUserType(userTypeData)
+        +editUserType(userTypeId, userTypeData)
+        +deleteUserType(userTypeId)
+        +createRegistrationForm(userTypeId, formData)
+        +addFormField(formId, fieldData)
+        +assignBadgeTemplate(userTypeId, badgeTemplateId)
+        +assignEmailTemplate(userTypeId, emailTemplateId)
+        +viewParticipants(eventId, filters)
+        +exportParticipants(eventId)
+    }
+
+    %% ---------- EVENT ----------
+    class Event {
+        +int id
+        +string title
+        +Date date
+        +string location
+        +string logo
+        +string colors
+        +int organizerId
+        +addUserType(userTypeData)
+        +getParticipants(filters)
+        +exportParticipants()
+        +addKioskSession(location)
+    }
+
+    %% ---------- USERTYPE ----------
+    class UserType {
+        +int id
+        +string name
+        +string description
+        +int eventId
+        +assignRegistrationForm(formId)
+        +assignBadgeTemplate(badgeTemplateId)
+        +assignEmailTemplate(emailTemplateId)
+        +getParticipants(filters)
+    }
+
+    %% ---------- REGISTRATION FORM ----------
+    class RegistrationForm {
+        +int id
+        +int userTypeId
+        +int eventId
+        +string name
+        +renderForm()
+        +validateSubmission(submissionData)
+    }
+
+    class RegistrationFormField {
+        +int id
+        +int formId
+        +string label
+        +string type
+        +boolean required
+        +string options
+        +validateValue(value)
+    }
+
+    %% ---------- PARTICIPANT ----------
+    class Participant {
+        +int id
+        +int eventId
+        +int userTypeId
+        +string qrCodeData
+        +DateTime createdAt
+        +submitRegistration(data)
+        +getFieldValue(fieldId)
+        +generateQrCode()
+        +generateBadge()
+    }
+
+    class ParticipantFieldValue {
+        +int id
+        +int participantId
+        +int formFieldId
+        +string value
+        +saveValue(value)
+        +updateValue(value)
+    }
+
+    %% ---------- CHECK-IN ----------
+    class CheckIn {
+        +int id
+        +int participantId
+        +int eventId
+        +DateTime checkInTime
+        +string method   %% kiosk, manual, qr-scan
+    }
+
+    %% ---------- REPORT ----------
+    class Report {
+        +int id
+        +int eventId
+        +int totalRegistrations
+        +int totalCheckIns
+        +int noShows
+        +generateDashboard()
+        +exportExcel()
+    }
+
+    %% ---------- REMINDER ----------
+    class Reminder {
+        +int id
+        +int eventId
+        +DateTime scheduledAt
+        +string subject
+        +string body
+        +sendReminder()
+    }
+
+    %% ---------- BADGES ----------
+    class BadgeTemplate {
+        +int id
+        +int userTypeId
+        +int width
+        +int height
+        +text layout
+        +text variables
+        +string previewImage
+        +renderPreview()
+        +generateBadge(participantId)
+    }
+
+    class Badge {
+        +int id
+        +int participantId
+        +int badgeTemplateId
+        +string format
+        +DateTime generatedAt
+        +string qrCodeData
+        +printBadge()
+        +emailBadge()
+    }
+
+    %% ---------- EMAIL TEMPLATE ----------
+    class EmailTemplate {
+        +int id
+        +int userTypeId
+        +string subject
+        +text body
+        +string colors
+        +string logo
+        +sendEmail(participantId)
+    }
+
+    %% ---------- KIOSK SESSION ----------
+    class KioskSession {
+        +int id
+        +int eventId
+        +string location
+        +DateTime createdAt
+        +registerParticipant(participantData)
+        +getParticipants()
+        +checkInParticipant(qrCodeData)
+    }
+
+    %% ---------- RELATIONSHIPS ----------
+    SuperAdmin "1" --> "many" Organizer
+    Organizer "1" --> "many" Event
+    Event "1" --> "many" UserType
+    UserType "1" --> "1" RegistrationForm
+    RegistrationForm "1" --> "many" RegistrationFormField
+    UserType "1" --> "many" BadgeTemplate
+    UserType "1" --> "many" EmailTemplate
+    UserType "1" --> "many" Participant
+    Participant "1" --> "many" ParticipantFieldValue
+    Participant "1" --> "1" Badge
+    Badge "1" --> "1" BadgeTemplate
+    KioskSession "1" --> "many" Participant
+    Event "1" --> "many" KioskSession
+    Participant "1" --> "many" CheckIn
+    Event "1" --> "1" Report
+    Event "1" --> "many" Reminder

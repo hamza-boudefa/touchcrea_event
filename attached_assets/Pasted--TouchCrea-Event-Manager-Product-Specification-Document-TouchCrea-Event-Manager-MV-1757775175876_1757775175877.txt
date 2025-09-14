@@ -1,0 +1,282 @@
+# **TouchCrea Event Manager**
+
+# 📄 Product Specification Document – **TouchCrea Event Manager (MVP Enriched)**
+
+---
+
+## 1. 🎯 Objective
+
+Provide organizers with a **simple, customizable platform** to manage registrations, badges, check-ins, reminders, and reports. Participants can register online or on-site via kiosks and instantly receive/print badges.
+
+---
+
+## 2. ⚙️ Core Features
+
+### 🛠 Organizer
+
+- Event creation & branding (logo, colors, location).
+- Custom registration form builder (required/optional fields, extra fields like “Pass Type”).
+- Participant management (list, search, export Excel).
+- Badge designer (layout, logo, QR, dynamic variables).
+- Email designer (custom text, branding, variables).
+- Badge sending (PDF/PNG via email) + printing.
+- Check-in dashboard (real-time status).
+- Reminders before the event (configurable schedule).
+- Reporting dashboard (registrations, check-ins, no-shows).
+
+### 🎟 Participant
+
+- Online registration form (defined by organizer).
+- Immediate confirmation with QR + badge (email).
+- On-site registration via kiosk (instant badge printing).
+- On-site check-in via kiosk (scan QR or lookup → print badge if needed).
+
+### 🖥 Kiosk
+
+- **Registration Mode**: Fill form → badge generated + print.
+- **Check-in Mode**: QR scan → check-in marked + badge reprint option.
+- No login required, but tied to an `eventId + kioskSession`.
+
+---
+
+## 3. 🗄 Class Diagram
+
+```mermaid
+---
+config:
+  layout: dagre
+---
+classDiagram
+direction TB
+    class SuperAdmin {
+	    +int id
+	    +string name
+	    +string email
+	    +string passwordHash
+	    +string role
+	    +DateTime lastLogin
+	    +string status
+	    +authenticate(email, password)
+	    +approveOrganizer(organizerId)
+	    +banOrganizer(organizerId)
+	    +unbanOrganizer(organizerId)
+	    +viewOrganizers()
+	    +viewOrganizerMetrics(organizerId)
+    }
+    class Organizer {
+	    +int id
+	    +string name
+	    +string email
+	    +string passwordHash   %% used only if local auth
+	    +string authProvider   %% "LOCAL", "GOOGLE", "OUTLOOK"
+	    +string providerId     %% external account ID from Google/Outlook
+	    +string role
+	    +string status
+	    +DateTime createdAt
+	    +DateTime updatedAt
+	    +authenticate(authData)
+	    +createEvent(eventData)
+	    +editEvent(eventId, eventData)
+	    +deleteEvent(eventId)
+	    +createUserType(userTypeData)
+	    +editUserType(userTypeId, userTypeData)
+	    +deleteUserType(userTypeId)
+	    +createRegistrationForm(userTypeId, formData)
+	    +addFormField(formId, fieldData)
+	    +assignBadgeTemplate(userTypeId, badgeTemplateId)
+	    +assignEmailTemplate(userTypeId, emailTemplateId)
+	    +viewParticipants(eventId, filters)
+	    +exportParticipants(eventId)
+    }
+    class Event {
+	    +int id
+	    +string title
+	    +Date date
+	    +string location
+	    +string logo
+	    +string colors
+	    +int organizerId
+	    +addUserType(userTypeData)
+	    +getParticipants(filters)
+	    +exportParticipants()
+	    +addKioskSession(location)
+    }
+    class UserType {
+	    +int id
+	    +string name
+	    +string description
+	    +int eventId
+	    +assignRegistrationForm(formId)
+	    +assignBadgeTemplate(badgeTemplateId)
+	    +assignEmailTemplate(emailTemplateId)
+	    +getParticipants(filters)
+    }
+    class RegistrationForm {
+	    +int id
+	    +int userTypeId
+	    +int eventId
+	    +string name
+	    +renderForm()
+	    +validateSubmission(submissionData)
+    }
+    class RegistrationFormField {
+	    +int id
+	    +int formId
+	    +string label
+	    +string type
+	    +boolean required
+	    +string options
+	    +validateValue(value)
+    }
+    class Participant {
+	    +int id
+	    +int eventId
+	    +int userTypeId
+	    +string qrCodeData
+	    +DateTime createdAt
+	    +submitRegistration(data)
+	    +getFieldValue(fieldId)
+	    +generateQrCode()
+	    +generateBadge()
+    }
+    class ParticipantFieldValue {
+	    +int id
+	    +int participantId
+	    +int formFieldId
+	    +string value
+	    +saveValue(value)
+	    +updateValue(value)
+    }
+    class CheckIn {
+	    +int id
+	    +int participantId
+	    +int eventId
+	    +DateTime checkInTime
+	    +string method   %% kiosk, manual, qr-scan
+    }
+    class Report {
+	    +int id
+	    +int eventId
+	    +int totalRegistrations
+	    +int totalCheckIns
+	    +int noShows
+	    +generateDashboard()
+	    +exportExcel()
+    }
+    class Reminder {
+	    +int id
+	    +int eventId
+	    +DateTime scheduledAt
+	    +string subject
+	    +string body
+	    +sendReminder()
+    }
+    class BadgeTemplate {
+	    +int id
+	    +int userTypeId
+	    +int width
+	    +int height
+	    +text layout
+	    +text variables
+	    +string previewImage
+	    +renderPreview()
+	    +generateBadge(participantId)
+    }
+    class Badge {
+	    +int id
+	    +int participantId
+	    +int badgeTemplateId
+	    +string format
+	    +DateTime generatedAt
+	    +string qrCodeData
+	    +printBadge()
+	    +emailBadge()
+    }
+    class EmailTemplate {
+	    +int id
+	    +int userTypeId
+	    +string subject
+	    +text body
+	    +string colors
+	    +string logo
+	    +sendEmail(participantId)
+    }
+    class KioskSession {
+	    +int id
+	    +int eventId
+	    +string location
+        +string status  %% "ACTIVE" / "INACTIVE"
+	    +DateTime createdAt
+	    +registerParticipant(participantData)
+	    +getParticipants()
+	    +checkInParticipant(qrCodeData)
+    }
+    SuperAdmin "1" --> "many" Organizer
+    Organizer "1" --> "many" Event
+    Event "1" --> "many" UserType
+    UserType "1" --> "1" RegistrationForm
+    RegistrationForm "1" --> "many" RegistrationFormField
+    UserType "1" --> "many" BadgeTemplate
+    UserType "1" --> "many" EmailTemplate
+    UserType "1" --> "many" Participant
+    Participant "1" --> "many" ParticipantFieldValue
+    Participant "1" --> "1" Badge
+    Badge "1" --> "1" BadgeTemplate
+    KioskSession "1" --> "many" Participant
+    Event "1" --> "many" KioskSession
+    Participant "1" --> "many" CheckIn
+    Event "1" --> "1" Report
+    Event "1" --> "many" Reminder
+
+```
+
+---
+
+## 4. 📂 Frontend Structure (Next.js 15 + TS + Tailwind)
+
+See detailed **file tree** above → includes `auth/`, `dashboard/`, `events/[eventId]/*`, `kiosk/[eventId]/*`, `components/`, `store/`, `lib/`.
+
+---
+
+## 5. 🔀 Navigation Flow
+
+### 👩‍💼 Organizer Journey
+
+1. **Login** → Dashboard
+2. **Dashboard** → Event list → Create Event
+3. Inside Event:
+    - **Forms** → build registration form
+    - **Badges** → design template
+    - **Emails** → customize confirmations
+    - **Participants** → view list, export Excel
+    - **Kiosks** → launch kiosk session
+    - **Check-ins** → monitor real-time arrivals
+    - **Reminders** → schedule emails
+    - **Reports** → view & export metrics
+
+### 🙋 Participant Journey
+
+1. Visit registration link → Fill form
+2. Immediate confirmation → QR + badge by email
+3. On event day → Check-in kiosk: scan QR → mark attendance → badge reprint if needed
+
+### 🖥 Kiosk Journey
+
+- **Registration Mode**: Form → QR & badge → auto-print.
+- **Check-in Mode**: Scan QR → check-in → optional reprint badge.
+
+---
+
+## 6. 🎨 UI/UX Guidelines
+
+- **Style**: Clean, modern, minimal (Tailwind + shadcn/ui).
+- **Layout**:
+    - Organizer dashboard → sidebar navigation + top bar.
+    - Kiosk → fullscreen minimal (large buttons, no distractions).
+- **Colors**: Neutral base, event-specific theme applied per organizer.
+- **Forms**: Drag & drop builder with previews.
+- **Badge Designer**: Canvas with resizable/movable text, QR, logos.
+- **Email Designer**: Rich text editor + variables (`{firstName}`, `{qrCode}`).
+- **Reports**: Charts (bar, line, pie) + key stats cards.
+- **Accessibility**: WCAG AA contrast, large touch targets for kiosks.
+- **Printing**: One-click “Print Badge” with preview modal.
